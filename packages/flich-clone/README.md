@@ -86,10 +86,13 @@ pnpm nx run flich-clone:serve
 2. Under **Slash Commands** → **Create New Command**:
    - Command: `/ride`
    - Request URL: `https://<your-ngrok-url>/api/slack/command`
-3. Under **OAuth & Permissions** → **Bot Token Scopes** → add `chat:write`
-4. **Install App to Workspace**, then copy the `xoxb-...` **Bot Token**
-5. Under **Basic Information** → copy the **Signing Secret**
-6. Invite the bot to your test channel: `/invite @<your-app-name>`
+3. Under **Event Subscriptions** → toggle **Enable Events** on:
+   - Request URL: `https://<your-ngrok-url>/api/slack/events`
+   - Under **Subscribe to bot events** → add `app_mention`
+4. Under **OAuth & Permissions** → **Bot Token Scopes** → add `chat:write` and `app_mentions:read`
+5. **Install App to Workspace**, then copy the `xoxb-...` **Bot Token**
+6. Under **Basic Information** → copy the **Signing Secret**
+7. Invite the bot to your test channel: `/invite @<your-app-name>`
 
 ### Local tunnel setup
 
@@ -101,7 +104,9 @@ pnpm nx run flich-clone:serve
 ngrok http 7071
 ```
 
-Update your Slack slash command **Request URL** to `https://<ngrok-id>.ngrok-free.app/api/slack/command`.
+Update both Slack URLs to point at your ngrok tunnel:
+- Slash Command **Request URL**: `https://<ngrok-id>.ngrok-free.app/api/slack/command`
+- Event Subscriptions **Request URL**: `https://<ngrok-id>.ngrok-free.app/api/slack/events`
 
 ### Environment variables
 
@@ -124,6 +129,8 @@ Add to `local.settings.json`:
 | `/ride where is my driver?` | Visible channel message → threaded ride status |
 | `/ride how much from downtown Chicago to O'Hare at 5pm Friday?` | Pricing estimate in thread |
 | `/ride` _(empty)_ | Ephemeral usage hint only — no channel message, no orchestration |
+| `@flinch-clone where is RIDE-5B0F2BF2` _(inside a thread)_ | Reply posted inside the same thread — no new thread starter |
+| `@flinch-clone book me a ride from SoHo to LaGuardia` _(in a thread)_ | Booking flow runs and replies inside the existing thread |
 
 ### What to look for in logs
 
@@ -143,8 +150,9 @@ If messages don't appear, check for `ERR` lines — common causes:
 | Error | Fix |
 |---|---|
 | `not_in_channel` | `/invite @<your-app-name>` in the channel |
-| `missing_scope` | Add `chat:write` scope → reinstall app |
+| `missing_scope` | Add `chat:write` and `app_mentions:read` scopes → reinstall app |
 | `invalid_auth` | Re-copy `xoxb-...` token from OAuth & Permissions |
+| `app_mention` events not arriving | Check Event Subscriptions URL is verified and `app_mention` is subscribed |
 
 ---
 

@@ -79,11 +79,17 @@ public sealed record RideBookingResult(
 
 /// <summary>
 /// Input passed to the SlackOrchestration from the HTTP trigger.
+/// When <see cref="ThreadTs"/> is set (non-null, non-empty) the orchestration
+/// was triggered by a bot <c>app_mention</c> inside an existing Slack thread and
+/// should reply into that thread directly, skipping the PostThreadStarter step.
+/// When <see cref="ThreadTs"/> is null the orchestration was triggered by a slash
+/// command and should create a new thread.
 /// </summary>
 public sealed record SlackInput(
     string UserMessage,
     string UserName,
-    string ChannelId
+    string ChannelId,
+    string? ThreadTs = null
 );
 
 /// <summary>
@@ -120,4 +126,34 @@ public sealed record SlackApprovalPayload(
     string ThreadTs,
     string InstanceId,
     RideBookingResult Booking
+);
+
+/// <summary>
+/// Carries the user-supplied pickup and dropoff locations when they submit the
+/// "missing details" Slack modal. Raised as the "RideDetailsProvided" external event.
+/// </summary>
+public sealed record RideDetailsInput(string Pickup, string Dropoff);
+
+/// <summary>
+/// Payload for the PostRideBookedBlock activity — posts the booking confirmation
+/// as a Block Kit message with a "Track Driver" button the user can tap to check
+/// driver status from within the same thread.
+/// The button value encodes <c>{rideId}|{channelId}|{threadTs}</c> so the
+/// interactive handler can start a status-check orchestration without any
+/// server-side session state.
+/// </summary>
+public sealed record SlackRideBookedPayload(
+    string ChannelId,
+    string ThreadTs,
+    RideBookingResult Booking
+);
+
+/// <summary>
+/// Payload for the PostAskForDetailsBlock activity — posts a threaded Block Kit
+/// prompt asking the user to provide their pickup and dropoff locations.
+/// </summary>
+public sealed record SlackAskDetailsPayload(
+    string ChannelId,
+    string ThreadTs,
+    string InstanceId
 );

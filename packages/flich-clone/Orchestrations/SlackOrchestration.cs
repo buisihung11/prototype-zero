@@ -30,12 +30,25 @@ public static class SlackOrchestration
 
         ILogger logger = context.CreateReplaySafeLogger(nameof(SlackOrchestration));
 
-        // ── Step 0: Post the visible "asked" message, start the thread ────────
-        // This is the first thing we do so the channel sees the request immediately.
-        // The activity returns the Slack message ts, which becomes thread_ts for the reply.
-        string threadTs = await context.CallActivityAsync<string>(
-            nameof(SlackActivities.PostThreadStarter),
-            new SlackThreadStarterPayload(input.ChannelId, input.UserName, input.UserMessage));
+        // ── Step 0: Establish the Slack thread ────────────────────────────────
+        // When triggered by an app_mention inside an existing thread (ThreadTs is set),
+        // we skip posting a new thread-starter message and reply directly into the
+        // existing thread.  When triggered by a slash command we post the visible
+        // "asked" announcement first so the channel sees the request immediately.
+        string threadTs;
+        if (!string.IsNullOrEmpty(input.ThreadTs))
+        {
+            // Triggered via bot @mention inside a thread — reuse that thread.
+            threadTs = input.ThreadTs;
+            logger.LogInformation("Slack orchestration using existing thread_ts={ThreadTs} (app_mention path).", threadTs);
+        }
+        else
+        {
+            // Triggered via slash command — post the thread-starter and get its ts.
+            threadTs = await context.CallActivityAsync<string>(
+                nameof(SlackActivities.PostThreadStarter),
+                new SlackThreadStarterPayload(input.ChannelId, input.UserName, input.UserMessage));
+        }
 
         // ── Step 1: Route the user's intent via the SupervisorAgent ──────────
         DurableAIAgent supervisor = context.GetAgent("SupervisorAgent");
@@ -58,10 +71,65 @@ public static class SlackOrchestration
         }
         else
         {
+            // ── Step 2a: Pre-extract ride details to detect missing fields ────
             // All other intents (ride_request, driver_match, pricing) are handled as bookings.
+            DurableAIAgent rideRequestAgent = context.GetAgent("RideRequestAgent");
+            AgentResponse<RideRequest> preCheck =
+                await rideRequestAgent.RunAsync<RideRequest>(input.UserMessage);
+
+            string effectiveMessage = input.UserMessage;
+
+            bool missingPickup  = string.IsNullOrWhiteSpace(preCheck.Result.Pickup)
+                                  || string.Equals(preCheck.Result.Pickup,  "unknown", StringComparison.OrdinalIgnoreCase);
+            bool missingDropoff = string.IsNullOrWhiteSpace(preCheck.Result.Dropoff)
+                                  || string.Equals(preCheck.Result.Dropoff, "unknown", StringComparison.OrdinalIgnoreCase);
+
+            if (missingPickup || missingDropoff)
+            {
+                logger.LogInformation(
+                    "Ride details incomplete (Pickup='{Pickup}', Dropoff='{Dropoff}') — asking user via Slack.",
+                    preCheck.Result.Pickup, preCheck.Result.Dropoff);
+
+                // Ask the user to fill in the missing locations via a Slack modal.
+                await context.CallActivityAsync(
+                    nameof(SlackActivities.PostAskForDetailsBlock),
+                    new SlackAskDetailsPayload(input.ChannelId, threadTs, context.InstanceId));
+
+                using var detailsCts = new CancellationTokenSource();
+
+                Task<RideDetailsInput> detailsTask =
+                    context.WaitForExternalEvent<RideDetailsInput>("RideDetailsProvided");
+                Task detailsTimeout =
+                    context.CreateTimer(context.CurrentUtcDateTime.AddMinutes(5), detailsCts.Token);
+
+                Task detailsWinner = await Task.WhenAny(detailsTask, detailsTimeout);
+
+                if (detailsWinner != detailsTask)
+                {
+                    // Timed out — notify the user and exit early.
+                    replyText = ":timer_clock: Ride booking timed out — you didn't provide your pickup and dropoff locations. Please try again.";
+                    await context.CallActivityAsync(
+                        nameof(SlackActivities.PostSlackReply),
+                        new SlackReplyPayload(input.ChannelId, threadTs, replyText));
+                    return;
+                }
+
+                detailsCts.Cancel();
+                RideDetailsInput details = await detailsTask;
+
+                // Enrich the effective message so RideRequestAgent inside BookRide
+                // can extract the now-complete details without ambiguity.
+                effectiveMessage = $"{input.UserMessage}\nPickup: {details.Pickup}\nDropoff: {details.Dropoff}";
+
+                logger.LogInformation(
+                    "Received ride details — Pickup='{Pickup}', Dropoff='{Dropoff}'. Proceeding with booking.",
+                    details.Pickup, details.Dropoff);
+            }
+
+            // ── Step 2b: Book the ride ────────────────────────────────────────
             RideBookingResult booking = await context.CallSubOrchestratorAsync<RideBookingResult>(
                 orchestratorName: nameof(RideBookingOrchestration.BookRide),
-                input: input.UserMessage);
+                input: effectiveMessage);
 
             // ── Step 2b: Human-in-the-loop confirmation ───────────────────────
             // Post a Block Kit message with Confirm / Cancel buttons, then pause.
@@ -85,9 +153,17 @@ public static class SlackOrchestration
                 timerCts.Cancel(); // prevent the timer from firing
                 ApprovalDecision decision = await approvalTask;
 
-                replyText = decision.Approved
-                    ? FormatBookingResult(booking)
-                    : ":x: Ride booking cancelled at your request.";
+                if (decision.Approved)
+                {
+                    // Post the booking confirmation as a Block Kit message with
+                    // a "Track Driver" button instead of plain text.
+                    await context.CallActivityAsync(
+                        nameof(SlackActivities.PostRideBookedBlock),
+                        new SlackRideBookedPayload(input.ChannelId, threadTs, booking));
+                    return; // PostRideBookedBlock already wrote to the thread.
+                }
+
+                replyText = ":x: Ride booking cancelled at your request.";
             }
             else
             {
