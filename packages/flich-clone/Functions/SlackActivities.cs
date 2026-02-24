@@ -82,6 +82,90 @@ public sealed class SlackActivities
     }
 
     /// <summary>
+    /// Posts a Block Kit message into the Slack thread showing the booking preview with
+    /// Confirm / Cancel action buttons.  The orchestration <c>instanceId</c> is embedded in
+    /// each button's <c>value</c> so the interactive handler can route the click back to
+    /// the correct durable orchestration via <c>RaiseEventAsync</c>.
+    /// </summary>
+    [Function(nameof(PostApprovalBlock))]
+    public async Task PostApprovalBlock(
+        [ActivityTrigger] SlackApprovalPayload payload)
+    {
+        string botToken = Environment.GetEnvironmentVariable("SLACK_BOT_TOKEN") ?? string.Empty;
+
+        if (string.IsNullOrEmpty(botToken) || string.IsNullOrEmpty(payload.ChannelId))
+        {
+            _logger.LogWarning("SLACK_BOT_TOKEN or ChannelId missing — approval block skipped.");
+            return;
+        }
+
+        var r = payload.Booking;
+        var body = new
+        {
+            channel   = payload.ChannelId,
+            thread_ts = string.IsNullOrEmpty(payload.ThreadTs) ? (string?)null : payload.ThreadTs,
+            text      = $"Confirm your ride from {r.Request.Pickup} to {r.Request.Dropoff}?",
+            blocks = new object[]
+            {
+                new
+                {
+                    type = "section",
+                    text = new
+                    {
+                        type = "mrkdwn",
+                        text = $"*:taxi: Confirm your ride?*\n*From:* {r.Request.Pickup}\n*To:* {r.Request.Dropoff}\n*Driver:* {r.AssignedDriver.Name} — currently at _{r.AssignedDriver.Location}_\n*Fare:* ${r.Fare.TotalFare:F2} {r.Fare.Currency} (surge ×{r.Fare.SurgeFactor:F1})\n*Ride ID:* `{r.RideId}`",
+                    },
+                },
+                new
+                {
+                    type = "actions",
+                    elements = new object[]
+                    {
+                        new
+                        {
+                            type      = "button",
+                            text      = new { type = "plain_text", text = ":white_check_mark: Confirm Booking", emoji = true },
+                            style     = "primary",
+                            action_id = "confirm_booking",
+                            value     = payload.InstanceId,
+                        },
+                        new
+                        {
+                            type      = "button",
+                            text      = new { type = "plain_text", text = ":x: Cancel", emoji = true },
+                            style     = "danger",
+                            action_id = "cancel_booking",
+                            value     = payload.InstanceId,
+                        },
+                    },
+                },
+            },
+        };
+
+        using HttpClient http = _httpFactory.CreateClient("slack");
+        http.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", botToken);
+
+        HttpResponseMessage response =
+            await http.PostAsJsonAsync("https://slack.com/api/chat.postMessage", body);
+
+        string json = await response.Content.ReadAsStringAsync();
+        using JsonDocument doc = JsonDocument.Parse(json);
+
+        bool ok = doc.RootElement.TryGetProperty("ok", out JsonElement okEl) && okEl.GetBoolean();
+        if (!ok)
+        {
+            string error = doc.RootElement.TryGetProperty("error", out JsonElement errEl)
+                ? errEl.GetString() ?? "unknown"
+                : "unknown";
+            _logger.LogError("PostApprovalBlock chat.postMessage failed: {Error} — {Json}", error, json);
+            throw new InvalidOperationException($"Slack chat.postMessage (approval block) failed: {error}");
+        }
+
+        _logger.LogInformation("Approval block posted for instance {InstanceId}", payload.InstanceId);
+    }
+
+    /// <summary>
     /// started the conversation in Slack, using the Slack Web API <c>chat.postMessage</c>
     /// with <c>thread_ts</c>.  Falls back to a direct channel post when
     /// <c>ThreadTs</c> is empty (e.g. bot token was unavailable at request time).

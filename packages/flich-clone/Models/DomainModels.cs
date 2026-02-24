@@ -104,3 +104,20 @@ public sealed record SlackReplyPayload(
     string ThreadTs,
     string Text
 );
+
+/// <summary>
+/// Approval decision sent back to the orchestration when the user clicks a Slack button.
+/// Carried as the payload of the "RideApproval" external event.
+/// </summary>
+public sealed record ApprovalDecision(bool Approved, string UserId);
+
+/// <summary>
+/// Payload for the PostApprovalBlock activity — posts a Block Kit message with
+/// Confirm / Cancel buttons into the Slack thread so the user can confirm the booking.
+/// </summary>
+public sealed record SlackApprovalPayload(
+    string ChannelId,
+    string ThreadTs,
+    string InstanceId,
+    RideBookingResult Booking
+);

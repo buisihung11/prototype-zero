@@ -78,6 +78,76 @@ pnpm nx run flich-clone:serve
 
 ---
 
+## Testing with Slack
+
+### Prerequisites
+
+1. [Create a Slack app](https://api.slack.com/apps) → **From scratch**
+2. Under **Slash Commands** → **Create New Command**:
+   - Command: `/ride`
+   - Request URL: `https://<your-ngrok-url>/api/slack/command`
+3. Under **OAuth & Permissions** → **Bot Token Scopes** → add `chat:write`
+4. **Install App to Workspace**, then copy the `xoxb-...` **Bot Token**
+5. Under **Basic Information** → copy the **Signing Secret**
+6. Invite the bot to your test channel: `/invite @<your-app-name>`
+
+### Local tunnel setup
+
+```bash
+# Terminal 1 — run the function app
+pnpm nx run flich-clone:serve
+
+# Terminal 2 — expose it via ngrok
+ngrok http 7071
+```
+
+Update your Slack slash command **Request URL** to `https://<ngrok-id>.ngrok-free.app/api/slack/command`.
+
+### Environment variables
+
+Add to `local.settings.json`:
+
+```json
+{
+  "Values": {
+    "SLACK_SIGNING_SECRET": "<from Basic Information>",
+    "SLACK_BOT_TOKEN": "xoxb-..."
+  }
+}
+```
+
+### Test scenarios
+
+| Command | Expected behaviour |
+|---|---|
+| `/ride book a cab from Times Square to JFK` | Visible channel message → threaded booking result with driver + fare |
+| `/ride where is my driver?` | Visible channel message → threaded ride status |
+| `/ride how much from downtown Chicago to O'Hare at 5pm Friday?` | Pricing estimate in thread |
+| `/ride` _(empty)_ | Ephemeral usage hint only — no channel message, no orchestration |
+
+### What to look for in logs
+
+```
+[12:56:01 INF] FlichClone.Functions.SlackActivities
+           Thread starter posted, ts=1740398161.123456
+
+[12:56:04 INF] FlichClone.Orchestrations.SlackOrchestration
+           Slack orchestration routing intent: ride_request
+
+[12:56:08 INF] FlichClone.Functions.SlackActivities
+           Slack threaded reply posted successfully.
+```
+
+If messages don't appear, check for `ERR` lines — common causes:
+
+| Error | Fix |
+|---|---|
+| `not_in_channel` | `/invite @<your-app-name>` in the channel |
+| `missing_scope` | Add `chat:write` scope → reinstall app |
+| `invalid_auth` | Re-copy `xoxb-...` token from OAuth & Permissions |
+
+---
+
 ## Cloud Deployment
 
 ```bash
@@ -105,7 +175,11 @@ packages/flich-clone/
 ├── Models/DomainModels.cs            # Domain record types (RideRequest, Driver, etc.)
 ├── Orchestrations/
 │   ├── RideBookingOrchestration.cs   # BookRide durable orchestration
-│   └── RideStatusOrchestration.cs   # CheckRideStatus durable orchestration
+│   ├── RideStatusOrchestration.cs    # CheckRideStatus durable orchestration
+│   └── SlackOrchestration.cs         # Slack entry-point orchestration (routes + threads)
+├── Functions/
+│   ├── SlackTrigger.cs               # POST /api/slack/command — verifies + ACKs instantly
+│   └── SlackActivities.cs            # PostThreadStarter + PostSlackReply durable activities
 ├── infra/                            # Bicep infrastructure modules
 └── docs/                             # Project documentation
 ```

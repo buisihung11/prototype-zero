@@ -63,7 +63,36 @@ public static class SlackOrchestration
                 orchestratorName: nameof(RideBookingOrchestration.BookRide),
                 input: input.UserMessage);
 
-            replyText = FormatBookingResult(booking);
+            // ── Step 2b: Human-in-the-loop confirmation ───────────────────────
+            // Post a Block Kit message with Confirm / Cancel buttons, then pause.
+            // The instanceId is embedded in each button value so the interactive
+            // handler (/api/slack/actions) can route the click back here.
+            await context.CallActivityAsync(
+                nameof(SlackActivities.PostApprovalBlock),
+                new SlackApprovalPayload(input.ChannelId, threadTs, context.InstanceId, booking));
+
+            using var timerCts = new CancellationTokenSource();
+
+            Task<ApprovalDecision> approvalTask =
+                context.WaitForExternalEvent<ApprovalDecision>("RideApproval");
+            Task timeoutTask =
+                context.CreateTimer(context.CurrentUtcDateTime.AddMinutes(10), timerCts.Token);
+
+            Task winner = await Task.WhenAny(approvalTask, timeoutTask);
+
+            if (winner == approvalTask)
+            {
+                timerCts.Cancel(); // prevent the timer from firing
+                ApprovalDecision decision = await approvalTask;
+
+                replyText = decision.Approved
+                    ? FormatBookingResult(booking)
+                    : ":x: Ride booking cancelled at your request.";
+            }
+            else
+            {
+                replyText = ":timer_clock: Booking request timed out — no confirmation received. Please try again.";
+            }
         }
 
         // ── Step 3: Post the formatted result back to Slack ───────────────────
