@@ -1,0 +1,78 @@
+{
+  "name": "flich-clone",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "packages/flich-clone",
+  "tags": ["scope:backend", "type:azure-functions", "lang:csharp"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "dotnet build",
+        "cwd": "packages/flich-clone"
+      },
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*.cs",
+        "{projectRoot}/**/*.csproj",
+        "{projectRoot}/host.json"
+      ],
+      "outputs": ["{projectRoot}/bin"]
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "func start",
+        "cwd": "packages/flich-clone"
+      },
+      "dependsOn": ["build"]
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "dotnet test",
+        "cwd": "packages/flich-clone"
+      },
+      "dependsOn": ["build"]
+    },
+    "restore": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "dotnet restore",
+        "cwd": "packages/flich-clone"
+      },
+      "cache": true,
+      "inputs": ["{projectRoot}/**/*.csproj"],
+      "outputs": ["{projectRoot}/obj"]
+    },
+    "publish": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "dotnet publish -c Release -o ./publish",
+        "cwd": "packages/flich-clone"
+      },
+      "dependsOn": ["build"]
+    },
+    "provision": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "azd provision",
+        "cwd": "packages/flich-clone"
+      }
+    },
+    "deploy": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "azd deploy",
+        "cwd": "packages/flich-clone"
+      },
+      "dependsOn": ["build"]
+    },
+    "docker:azurite": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "docker run -p 10000:10000 -p 10001:10001 -p 10002:10002 mcr.microsoft.com/azure-storage/azurite"
+      }
+    }
+  }
+}

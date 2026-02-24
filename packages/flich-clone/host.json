@@ -1,0 +1,29 @@
+{
+  "version": "2.0",
+  "logging": {
+    "applicationInsights": {
+      "samplingSettings": {
+        "isEnabled": true,
+        "excludedTypes": "Request"
+      }
+    },
+    "logLevel": {
+      "default": "Information",
+      "Microsoft.Azure.Functions": "Warning",
+      "Worker": "Warning",
+      "Azure.Core": "Warning",
+      "Azure.Storage": "Warning",
+      "DurableTask": "Warning",
+      "Microsoft.DurableTask": "Warning",
+      "Microsoft.Azure.WebJobs.Extensions.DurableTask": "Warning"
+    }
+  },
+  "extensions": {
+    "durableTask": {
+      "hubName": "%TASKHUB_NAME%",
+      "storageProvider": {
+        "type": "AzureStorage"
+      }
+    }
+  }
+}

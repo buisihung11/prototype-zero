@@ -1,0 +1,16 @@
+{
+  "parameters": {
+    "environmentName": {
+      "value": "${AZURE_ENV_NAME}"
+    },
+    "location": {
+      "value": "${AZURE_LOCATION}"
+    },
+    "slackSigningSecret": {
+      "value": "${SLACK_SIGNING_SECRET}"
+    },
+    "slackBotToken": {
+      "value": "${SLACK_BOT_TOKEN}"
+    }
+  }
+}

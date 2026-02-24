@@ -1,0 +1,10 @@
+*.user
+*.suo
+.vs/
+bin/
+obj/
+.git*
+local.settings.json
+.azure/
+infra/
+*.md

@@ -1,0 +1,8 @@
+{
+  "resourcesResourceGroups": "rg-",
+  "managedIdentityUserAssignedIdentities": "id-",
+  "storageStorageAccounts": "st",
+  "cognitiveServicesAccounts": "cog-",
+  "webSitesFunctions": "func-",
+  "webServerFarms": "plan-"
+}

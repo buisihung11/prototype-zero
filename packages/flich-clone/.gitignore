@@ -1,0 +1,15 @@
+## .NET
+bin/
+obj/
+publish/
+
+## Azure Functions
+local.settings.json
+
+## IDE
+.vs/
+*.user
+*.suo
+
+## azd
+.azure/

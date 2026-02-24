@@ -1,0 +1,196 @@
+### Flich-Clone — REST API Tests
+### Requires: REST Client extension (humao.rest-client)
+### Prerequisites: Azurite running + `npm exec nx run flich-clone:serve`
+
+@baseUrl = http://localhost:7071
+@contentType = text/plain
+
+# ============================================================================
+# INDIVIDUAL AGENTS  (stateful — reuse x-ms-thread-id for multi-turn chat)
+# ============================================================================
+
+### [1] Supervisor — route a ride request
+# @name supervisorRide
+POST {{baseUrl}}/api/agents/SupervisorAgent/run
+Content-Type: {{contentType}}
+
+I need a ride from Times Square to JFK airport
+
+###
+
+### [2] Supervisor — follow-up on same thread (replace thread-id after running [1])
+@supervisorThreadId = {{supervisorRide.response.headers.x-ms-thread-id}}
+
+POST {{baseUrl}}/api/agents/SupervisorAgent/run?thread_id={{supervisorThreadId}}
+Content-Type: {{contentType}}
+
+Actually, can I change the dropoff to LaGuardia instead?
+
+###
+
+### [3] Supervisor — route a status check
+POST {{baseUrl}}/api/agents/SupervisorAgent/run
+Content-Type: {{contentType}}
+
+Where is my driver? My ride ID is RIDE-ABC12345
+
+###
+
+### [4] Supervisor — route a pricing query
+POST {{baseUrl}}/api/agents/SupervisorAgent/run
+Content-Type: {{contentType}}
+
+How much would a ride from Brooklyn to Manhattan cost at rush hour?
+
+###
+
+# ============================================================================
+# RIDE REQUEST AGENT
+# ============================================================================
+
+### [5] Extract structured ride details from natural language
+POST {{baseUrl}}/api/agents/RideRequestAgent/run
+Content-Type: {{contentType}}
+
+Book a ride for Sarah from 350 Fifth Avenue, New York to John F. Kennedy International Airport
+
+###
+
+### [6] Minimal ride request
+POST {{baseUrl}}/api/agents/RideRequestAgent/run
+Content-Type: {{contentType}}
+
+Take me from downtown SF to SFO
+
+###
+
+# ============================================================================
+# PRICING AGENT
+# ============================================================================
+
+### [7] Standard fare estimate
+POST {{baseUrl}}/api/agents/PricingAgent/run
+Content-Type: {{contentType}}
+
+How much from Times Square to JFK airport?
+
+###
+
+### [8] Surge pricing scenario
+POST {{baseUrl}}/api/agents/PricingAgent/run
+Content-Type: {{contentType}}
+
+Estimate fare from Brooklyn Bridge to LaGuardia airport on a Friday evening at 6pm
+
+###
+
+# ============================================================================
+# DRIVER MATCH AGENT
+# ============================================================================
+
+### [9] Find nearest driver
+POST {{baseUrl}}/api/agents/DriverMatchAgent/run
+Content-Type: {{contentType}}
+
+Find me the nearest available driver near Central Park, New York for a pickup
+
+###
+
+### [10] Driver match with destination context
+POST {{baseUrl}}/api/agents/DriverMatchAgent/run
+Content-Type: {{contentType}}
+
+Match a driver for pickup at SFO Terminal 2 going to downtown San Francisco
+
+###
+
+# ============================================================================
+# RIDE STATUS AGENT
+# ============================================================================
+
+### [11] Check ride status by ID
+POST {{baseUrl}}/api/agents/RideStatusAgent/run
+Content-Type: {{contentType}}
+
+What is the current status of ride RIDE-ABC12345?
+
+###
+
+### [12] Check driver ETA
+POST {{baseUrl}}/api/agents/RideStatusAgent/run
+Content-Type: {{contentType}}
+
+How far away is my driver? I'm waiting at 5th Avenue and 42nd Street
+
+###
+
+# ============================================================================
+# ORCHESTRATIONS  (async — poll statusQueryGetUri for result)
+# ============================================================================
+
+### [13] BookRide orchestration — full fan-out/fan-in
+# Runs: Supervisor → RideRequest → [Pricing ‖ DriverMatch] → combined result
+# @name bookRide
+POST {{baseUrl}}/runtime/webhooks/durabletask/orchestrators/BookRide
+Content-Type: application/json
+
+"I need a ride from Times Square to JFK airport"
+
+###
+
+### [14] Poll BookRide status (paste instanceId from response [13])
+@bookRideInstanceId = {{bookRide.response.body.id}}
+
+GET {{baseUrl}}/runtime/webhooks/durabletask/instances/{{bookRideInstanceId}}
+
+###
+
+### [15] BookRide — airport to downtown
+# @name bookRide2
+POST {{baseUrl}}/runtime/webhooks/durabletask/orchestrators/BookRide
+Content-Type: application/json
+
+"Book me a ride from San Francisco Airport to Union Square please"
+
+###
+
+### [16] Poll BookRide2 status
+GET {{baseUrl}}/runtime/webhooks/durabletask/instances/{{bookRide2.response.body.id}}
+
+###
+
+### [17] CheckRideStatus orchestration
+# @name checkStatus
+POST {{baseUrl}}/runtime/webhooks/durabletask/orchestrators/CheckRideStatus
+Content-Type: application/json
+
+"Where is my driver for ride RIDE-XYZ99887?"
+
+###
+
+### [18] Poll CheckRideStatus result
+GET {{baseUrl}}/runtime/webhooks/durabletask/instances/{{checkStatus.response.body.id}}
+
+###
+
+# ============================================================================
+# DURABLE FUNCTIONS MANAGEMENT  (built-in endpoints)
+# ============================================================================
+
+### [19] List all orchestration instances
+GET {{baseUrl}}/runtime/webhooks/durabletask/instances
+
+###
+
+### [20] Terminate an orchestration (replace with real instanceId)
+POST {{baseUrl}}/runtime/webhooks/durabletask/instances/REPLACE-INSTANCE-ID/terminate
+Content-Type: application/json
+
+"Cancelled by user"
+
+###
+
+### [21] Purge orchestration history (replace with real instanceId)
+DELETE {{baseUrl}}/runtime/webhooks/durabletask/instances/REPLACE-INSTANCE-ID
+
+###
