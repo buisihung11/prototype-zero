@@ -87,13 +87,16 @@ AIAgent rideRequestAgent = chatClient.AsAIAgent(
 
         Respond ONLY with a JSON object (no markdown fences):
         {
-          "pickup": "<pickup location>",
-          "dropoff": "<dropoff location>",
+          "pickup": "<pickup location or \"unknown\" if not provided>",
+          "dropoff": "<dropoff location or \"unknown\" if not provided>",
           "riderName": "<name if provided, otherwise 'Anonymous'>",
           "timestamp": "<ISO 8601 timestamp of now>"
         }
 
-        If the user doesn't specify a location clearly, make a reasonable inference.
+        IMPORTANT: If the user does not clearly state a pickup or dropoff location,
+        you MUST use the exact string "unknown" for that field. Do NOT infer, guess,
+        or fabricate a location. Only extract locations that are explicitly mentioned
+        in the message.
         """);
 
 // 3. Driver Match Agent — matches riders with nearest available drivers
