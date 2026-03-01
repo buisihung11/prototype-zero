@@ -22,7 +22,8 @@
     "durableTask": {
       "hubName": "%TASKHUB_NAME%",
       "storageProvider": {
-        "type": "AzureStorage"
+        "type": "azureManaged",
+        "connectionStringName": "DURABLE_TASK_SCHEDULER_CONNECTION_STRING"
       }
     }
   }

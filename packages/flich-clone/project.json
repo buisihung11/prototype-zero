@@ -71,7 +71,21 @@
     "docker:azurite": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "docker run -p 10000:10000 -p 10001:10001 -p 10002:10002 mcr.microsoft.com/azure-storage/azurite"
+        "commands": [
+          "lsof -ti :10000,:10001,:10002 | xargs kill -9 2>/dev/null || true",
+          "docker run --name flich-azurite --rm -p 10000:10000 -p 10001:10001 -p 10002:10002 mcr.microsoft.com/azure-storage/azurite"
+        ],
+        "parallel": false
+      }
+    },
+    "docker:durabletask": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "lsof -ti :8080,:8082 | xargs kill -9 2>/dev/null || true",
+          "docker run --name flich-dts --rm -p 8080:8080 -p 8082:8082 mcr.microsoft.com/dts/dts-emulator:latest"
+        ],
+        "parallel": false
       }
     }
   }

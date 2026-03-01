@@ -1,0 +1,115 @@
+{
+  "name": "payment_fix",
+  "version": "0.0.1",
+  "private": true,
+  "nx": {
+    "name": "payment_fix",
+    "sourceRoot": "apps/payment_fix/src",
+    "targets": {
+      "build": {
+        "executor": "@nx/webpack:webpack",
+        "outputs": [
+          "{options.outputPath}"
+        ],
+        "defaultConfiguration": "production",
+        "options": {
+          "compiler": "babel",
+          "outputPath": "apps/payment_fix/dist",
+          "index": "apps/payment_fix/src/index.html",
+          "baseHref": "/",
+          "main": "apps/payment_fix/src/main.ts",
+          "tsConfig": "apps/payment_fix/tsconfig.app.json",
+          "assets": [
+            "apps/payment_fix/src/favicon.ico",
+            "apps/payment_fix/src/assets"
+          ],
+          "styles": [
+            "apps/payment_fix/src/styles.css"
+          ],
+          "scripts": [],
+          "webpackConfig": "apps/payment_fix/webpack.config.ts"
+        },
+        "configurations": {
+          "development": {
+            "extractLicenses": false,
+            "optimization": false,
+            "sourceMap": true,
+            "vendorChunk": true
+          },
+          "production": {
+            "fileReplacements": [
+              {
+                "replace": "apps/payment_fix/src/environments/environment.ts",
+                "with": "apps/payment_fix/src/environments/environment.prod.ts"
+              }
+            ],
+            "optimization": true,
+            "outputHashing": "all",
+            "sourceMap": false,
+            "namedChunks": false,
+            "extractLicenses": true,
+            "vendorChunk": false
+          }
+        },
+        "dependsOn": [
+          "^build",
+          "typecheck"
+        ]
+      },
+      "serve": {
+        "executor": "@nx/react:module-federation-dev-server",
+        "defaultConfiguration": "development",
+        "options": {
+          "buildTarget": "payment_fix:build",
+          "hmr": true,
+          "port": 4201
+        },
+        "configurations": {
+          "development": {
+            "buildTarget": "payment_fix:build:development"
+          },
+          "production": {
+            "buildTarget": "payment_fix:build:production",
+            "hmr": false
+          }
+        },
+        "dependsOn": [
+          "typecheck"
+        ]
+      },
+      "serve-static": {
+        "executor": "@nx/react:module-federation-static-server",
+        "defaultConfiguration": "production",
+        "options": {
+          "serveTarget": "payment_fix:serve"
+        },
+        "configurations": {
+          "development": {
+            "serveTarget": "payment_fix:serve:development"
+          },
+          "production": {
+            "serveTarget": "payment_fix:serve:production"
+          }
+        }
+      },
+      "test": {
+        "executor": "@nx/jest:jest",
+        "outputs": [
+          "{projectRoot}/test-output/jest/coverage"
+        ],
+        "options": {
+          "jestConfig": "apps/payment_fix/jest.config.cts"
+        }
+      }
+    }
+  },
+  "exports": {
+    "./Module": {
+      "@org/source": "./src/remote-entry.ts",
+      "types": "./src/remote-entry.ts",
+      "import": "./src/remote-entry.ts",
+      "default": "./src/remote-entry.ts"
+    }
+  },
+  "types": "./src/remote-entry.ts"
+}

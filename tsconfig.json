@@ -2,5 +2,21 @@
   "extends": "./tsconfig.base.json",
   "compileOnSave": false,
   "files": [],
-  "references": []
+  "references": [
+    {
+      "path": "./libs/remediation-contract"
+    },
+    {
+      "path": "./libs/module-injection"
+    },
+    {
+      "path": "./apps/wsm"
+    },
+    {
+      "path": "./apps/payment_fix"
+    },
+    {
+      "path": "./apps/remediation-api"
+    }
+  ]
 }
