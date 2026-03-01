@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "skills": {
+    "slack-agent": {
+      "source": "vercel-labs/slack-agent-skill",
+      "sourceType": "github",
+      "computedHash": "61bbe24383873700163c8b5b0dd928e52792206b0d9ff777bb14fa5ff7c854cf"
+    },
+    "vercel-composition-patterns": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "computedHash": "f98931159fa9c7fed043bcd18a891a46dcf89ababa38df13a4c5b7b30dc0ce07"
+    }
+  }
+}
