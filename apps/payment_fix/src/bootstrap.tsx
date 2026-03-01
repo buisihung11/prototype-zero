@@ -1,21 +1,19 @@
-import { StrictMode } from 'react';
-import * as ReactDOM from 'react-dom/client';
+import { StrictMode } from "react";
+import * as ReactDOM from "react-dom/client";
 
-import App from './app/app';
+import App from "./app/app";
 
 const root = ReactDOM.createRoot(
-  document.getElementById('root') as HTMLElement
+	document.getElementById("root") as HTMLElement,
 );
-const mockProps = {
-  type: 'payment-fix' as const,
-  version: 1 as const,
-  payload: { claimId: 'STANDALONE_DEV_123' },
-  onComplete: (res: any) => console.log('Standalone finish', res),
-  onError: (err: any) => console.error('Standalone error', err)
+const MOCK_PROPS = {
+	claimId: "PAY-DEV-001",
+	onComplete: (res: unknown) => console.log("Mock Complete:", res),
+	onError: (err: Error) => console.error("Mock Error:", err),
 };
 
 root.render(
-  <StrictMode>
-    <App {...mockProps} />
-  </StrictMode>
+	<StrictMode>
+		<App {...MOCK_PROPS} />
+	</StrictMode>,
 );

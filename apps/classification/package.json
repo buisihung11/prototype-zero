@@ -1,0 +1,106 @@
+{
+  "name": "classification",
+  "version": "0.0.1",
+  "private": true,
+  "nx": {
+    "name": "classification",
+    "sourceRoot": "apps/classification/src",
+    "targets": {
+      "build": {
+        "executor": "@nx/webpack:webpack",
+        "outputs": [
+          "{options.outputPath}"
+        ],
+        "defaultConfiguration": "production",
+        "options": {
+          "compiler": "babel",
+          "outputPath": "apps/classification/dist",
+          "index": "apps/classification/src/index.html",
+          "baseHref": "/",
+          "main": "apps/classification/src/main.ts",
+          "tsConfig": "apps/classification/tsconfig.app.json",
+          "assets": [
+            "apps/classification/src/favicon.ico",
+            "apps/classification/src/assets"
+          ],
+          "styles": [
+            "apps/classification/src/styles.css"
+          ],
+          "scripts": [],
+          "webpackConfig": "apps/classification/webpack.config.ts"
+        },
+        "configurations": {
+          "development": {
+            "extractLicenses": false,
+            "optimization": false,
+            "sourceMap": true,
+            "vendorChunk": true
+          },
+          "production": {
+            "fileReplacements": [
+              {
+                "replace": "apps/classification/src/environments/environment.ts",
+                "with": "apps/classification/src/environments/environment.prod.ts"
+              }
+            ],
+            "optimization": true,
+            "outputHashing": "all",
+            "sourceMap": false,
+            "namedChunks": false,
+            "extractLicenses": true,
+            "vendorChunk": false
+          }
+        },
+        "dependsOn": [
+          "^build",
+          "typecheck"
+        ]
+      },
+      "serve": {
+        "executor": "@nx/react:module-federation-dev-server",
+        "defaultConfiguration": "development",
+        "options": {
+          "buildTarget": "classification:build",
+          "hmr": true,
+          "port": 4202
+        },
+        "configurations": {
+          "development": {
+            "buildTarget": "classification:build:development"
+          },
+          "production": {
+            "buildTarget": "classification:build:production",
+            "hmr": false
+          }
+        },
+        "dependsOn": [
+          "typecheck"
+        ]
+      },
+      "serve-static": {
+        "executor": "@nx/react:module-federation-static-server",
+        "defaultConfiguration": "production",
+        "options": {
+          "serveTarget": "classification:serve"
+        },
+        "configurations": {
+          "development": {
+            "serveTarget": "classification:serve:development"
+          },
+          "production": {
+            "serveTarget": "classification:serve:production"
+          }
+        }
+      }
+    }
+  },
+  "exports": {
+    "./Module": {
+      "@org/source": "./src/remote-entry.ts",
+      "types": "./src/remote-entry.ts",
+      "import": "./src/remote-entry.ts",
+      "default": "./src/remote-entry.ts"
+    }
+  },
+  "types": "./src/remote-entry.ts"
+}

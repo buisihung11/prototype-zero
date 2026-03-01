@@ -44,6 +44,17 @@ const MOCK_CLAIMS: Record<string, Claim> = {
 		createdAt: "2026-02-15T08:00:00Z",
 		updatedAt: "2026-02-22T16:45:00Z",
 	},
+	"CLM-004": {
+		id: "CLM-004",
+		title: "Unclassified Claim (Requires Routing)",
+		description:
+			"Claim requires manual taxonomy classification before processing.",
+		status: "pending",
+		remediationType: "classification",
+		remediationVersion: 1,
+		createdAt: "2026-03-01T10:00:00Z",
+		updatedAt: "2026-03-01T10:00:00Z",
+	},
 };
 
 export function RemediationPage() {
@@ -157,7 +168,6 @@ export function RemediationPage() {
 	}
 
 	const RemoteComponent = remediationRegistry[remType];
-	const version = claim.remediationVersion || 1;
 
 	return (
 		<div>
@@ -205,9 +215,7 @@ export function RemediationPage() {
 								}
 							>
 								<RemoteComponent
-									type={remType}
-									version={version}
-									payload={{ claimId: claim.id }}
+									claimId={claim.id}
 									onComplete={handleComplete}
 									onError={handleError}
 								/>

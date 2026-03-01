@@ -37,6 +37,9 @@
       "path": "../../libs/module-injection/tsconfig.lib.json"
     },
     {
+      "path": "../classification/tsconfig.app.json"
+    },
+    {
       "path": "../../libs/remediation-contract/tsconfig.lib.json"
     },
     {

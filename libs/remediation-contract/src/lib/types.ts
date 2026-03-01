@@ -37,6 +37,17 @@ export interface RemediationModuleProps<T extends RemediationType, V extends Rem
   onError: (error: Error) => void;
 }
 
+/**
+ * Normalized props the WSM host passes to every remote module.
+ * Each remote wraps these into its internal typed envelope via SafeRemoteWrapper.
+ * Using this interface means the registry is fully type-safe without any casts.
+ */
+export interface RemoteModuleHostProps {
+  claimId: string;
+  onComplete: (output: unknown) => void;
+  onError: (error: Error) => void;
+}
+
 /** Claim entity as returned by the API */
 export interface Claim {
   id: string;

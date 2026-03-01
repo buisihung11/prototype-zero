@@ -47,6 +47,17 @@ const MOCK_CLAIMS: Claim[] = [
 		createdAt: "2026-02-15T08:00:00Z",
 		updatedAt: "2026-02-22T16:45:00Z",
 	},
+	{
+		id: "CLM-004",
+		title: "Unclassified Claim (Requires Routing)",
+		description:
+			"Claim requires manual taxonomy classification before processing.",
+		status: "pending",
+		remediationType: "classification",
+		remediationVersion: 1,
+		createdAt: "2026-03-01T10:00:00Z",
+		updatedAt: "2026-03-01T10:00:00Z",
+	},
 ];
 
 const statusFilters: { value: StatusFilter; label: string }[] = [

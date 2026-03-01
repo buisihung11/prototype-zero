@@ -18,6 +18,18 @@ export const RemediationSchemas = {
       }),
     },
   },
+  'classification': {
+    1: {
+      input: z.object({
+        claimId: z.string(),
+      }),
+      output: z.object({
+        selectedCategory: z.string(),
+        confidence: z.number().min(0).max(100).optional(),
+        rationale: z.string().optional(),
+      }),
+    },
+  },
 } as const;
 
 export const RemediationEnvelopeSchema = z.object({

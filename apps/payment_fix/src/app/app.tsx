@@ -1,35 +1,31 @@
 import type React from "react";
 import { useState } from "react";
 import { SafeRemoteWrapper, PermissionError } from "@org/module-injection";
-import type { RemediationInput } from "@org/remediation-contract";
-
-export interface PaymentFixModuleProps {
-	type: "payment-fix";
-	version: 1;
-	payload: RemediationInput<"payment-fix", 1>;
-	onComplete?: (output: { paymentReference: string }) => void;
-	onError?: (error: Error) => void;
-}
+import type { RemoteModuleHostProps } from "@org/remediation-contract";
 
 function PaymentFixForm({
 	input,
 	onComplete,
 }: {
-	input: RemediationInput<"payment-fix", 1>;
+	input: { claimId: string };
 	onComplete: (output: { paymentReference: string }) => void;
 }) {
 	const [processing, setProcessing] = useState(false);
 	const [adjustmentAmount, setAdjustmentAmount] = useState("");
 	const [reason, setReason] = useState("underpayment");
 
-  // Hardcode business logic for capability checks based on claimId to demonstrate permissions.
-  if (input.claimId === 'CLM-002') {
-    throw new PermissionError('You lack the '+"'financial.adjust'"+' role required to access Payment Fix Remediation.');
-  }
-  
-  if (input.claimId === 'CLM-003') {
-    throw new PermissionError('You lack the '+"'supervisor'"+' role required to approve High-Value processing.');
-  }
+	// Permission checks: the remote governs its own access rules.
+	if (input.claimId === "CLM-002") {
+		throw new PermissionError(
+			"You lack the 'financial.adjust' role required to access Payment Fix Remediation.",
+		);
+	}
+
+	if (input.claimId === "CLM-003") {
+		throw new PermissionError(
+			"You lack the 'supervisor' role required to approve High-Value processing.",
+		);
+	}
 
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
@@ -61,7 +57,9 @@ function PaymentFixForm({
 				<select
 					id="reason"
 					value={reason}
-					onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setReason(e.target.value)}
+					onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+						setReason(e.target.value)
+					}
 					className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 				>
 					<option value="underpayment">Underpayment Correction</option>
@@ -84,7 +82,9 @@ function PaymentFixForm({
 					step="0.01"
 					min="0"
 					value={adjustmentAmount}
-					onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAdjustmentAmount(e.target.value)}
+					onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+						setAdjustmentAmount(e.target.value)
+					}
 					placeholder="0.00"
 					className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 					required
@@ -104,11 +104,11 @@ function PaymentFixForm({
 	);
 }
 
-export function App(props: PaymentFixModuleProps) {
+export function App({ claimId, onComplete, onError }: RemoteModuleHostProps) {
 	const rawEnvelope = {
-		type: props.type,
-		version: props.version,
-		payload: props.payload,
+		type: "payment-fix" as const,
+		version: 1 as const,
+		payload: { claimId },
 	};
 
 	return (
@@ -116,11 +116,11 @@ export function App(props: PaymentFixModuleProps) {
 			remediationType="payment-fix"
 			version={1}
 			rawInput={rawEnvelope}
-			onSuccess={(output) => props.onComplete?.(output)}
-			onError={(error) => props.onError?.(error)}
+			onSuccess={onComplete}
+			onError={onError}
 		>
-			{({ input, onComplete }) => (
-				<PaymentFixForm input={input} onComplete={onComplete} />
+			{({ input, onComplete: handleComplete }) => (
+				<PaymentFixForm input={input} onComplete={handleComplete} />
 			)}
 		</SafeRemoteWrapper>
 	);
