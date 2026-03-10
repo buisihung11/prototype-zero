@@ -16,9 +16,6 @@
       "path": "./apps/payment_fix"
     },
     {
-      "path": "./apps/remediation-api"
-    },
-    {
       "path": "./apps/classification"
     }
   ]

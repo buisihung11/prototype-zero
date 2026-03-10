@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, Suspense } from "react";
+import { useState, useCallback, useEffect, Suspense } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom"; // Force rebuild
 import type { Claim, RemediationType } from "@org/remediation-contract";
 import {
@@ -8,109 +8,64 @@ import {
 import { remediationRegistry } from "../app/registry";
 import { Button } from "../components/ui/button";
 import { StatusBadge } from "../components/ui/badge";
-import { getClaim, completeRemediation } from "../services/claims-api";
-
-// Mock data fallback
-const MOCK_CLAIMS: Record<string, Claim> = {
-	"CLM-001": {
-		id: "CLM-001",
-		title: "Standard Payment Adjustment (Permitted)",
-		description:
-			"User has all necessary permissions to execute this remediation.",
-		status: "pending",
-		remediationType: "payment-fix",
-		remediationVersion: 1,
-		createdAt: "2026-02-25T10:30:00Z",
-		updatedAt: "2026-02-25T10:30:00Z",
-	},
-	"CLM-002": {
-		id: "CLM-002",
-		title: "Unauthorized Adjustment (Missing Role)",
-		description: "Simulates a user missing the 'financial.adjust' role.",
-		status: "pending",
-		remediationType: "payment-fix",
-		remediationVersion: 1,
-		createdAt: "2026-02-20T14:00:00Z",
-		updatedAt: "2026-02-27T09:15:00Z",
-	},
-	"CLM-003": {
-		id: "CLM-003",
-		title: "High-Value Refund (Missing Supervisor Role)",
-		description:
-			"Simulates a user without high-value supervisor approval rights.",
-		status: "pending",
-		remediationType: "payment-fix",
-		remediationVersion: 1,
-		createdAt: "2026-02-15T08:00:00Z",
-		updatedAt: "2026-02-22T16:45:00Z",
-	},
-	"CLM-004": {
-		id: "CLM-004",
-		title: "Unclassified Claim (Requires Routing)",
-		description:
-			"Claim requires manual taxonomy classification before processing.",
-		status: "pending",
-		remediationType: "classification",
-		remediationVersion: 1,
-		createdAt: "2026-03-01T10:00:00Z",
-		updatedAt: "2026-03-01T10:00:00Z",
-	},
-};
+import { useClaim, useCompleteRemediation, useStartRemediation } from "../hooks/use-claims";
 
 export function RemediationPage() {
 	const { claimId } = useParams<{ claimId: string }>();
 	const navigate = useNavigate();
-	const [claim, setClaim] = useState<Claim | null>(null);
-	const [loading, setLoading] = useState(true);
 	const [completed, setCompleted] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [moduleError, setModuleError] = useState<string | null>(null);
 
+	const { data, isLoading } = useClaim(claimId);
+	const { mutate: completeClaim } = useCompleteRemediation();
+	const { mutate: beginRemediation } = useStartRemediation();
+
+	const claim: Claim | null = data ?? null;
+	const error = !isLoading && !claim ? "Claim not found" : moduleError;
+
+	// Call startRemediation when claim data arrives and remediation hasn't been completed yet
 	useEffect(() => {
-		if (!claimId) return;
-		let cancelled = false;
+		if (!claim || completed || !claimId) return;
+		const remType = claim.remediationType as RemediationType | undefined;
+		if (!remType || claim.remediationVersion === undefined) return;
 
-		getClaim(claimId)
-			.then((data) => {
-				if (!cancelled) setClaim(data);
-			})
-			.catch(() => {
-				if (!cancelled) {
-					const mock = MOCK_CLAIMS[claimId];
-					if (mock) setClaim(mock);
-					else setError("Claim not found");
-				}
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
-			});
-
-		return () => {
-			cancelled = true;
-		};
-	}, [claimId]);
+		beginRemediation(
+			{
+				claimId,
+				type: remType,
+				version: claim.remediationVersion,
+				payload: { claimId },
+			},
+			{
+				onError: (err) =>
+					console.warn("[RemediationPage] startRemediation failed (may already exist):", err),
+			},
+		);
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [claim?.id, completed]);
 
 	const handleComplete = useCallback(
 		(result: unknown) => {
 			console.log("[RemediationPage] Module completed:", result);
 
-			// Try to persist via API
 			if (claimId) {
-				completeRemediation(claimId, result as Record<string, unknown>).catch(
-					(err) => console.warn("[RemediationPage] API persist failed:", err),
+				completeClaim(
+					{ claimId, output: result as Record<string, unknown> },
+					{ onError: (err) => console.warn("[RemediationPage] API persist failed:", err) },
 				);
 			}
 
 			setCompleted(true);
 		},
-		[claimId],
+		[claimId, completeClaim],
 	);
 
 	const handleError = useCallback((err: Error) => {
 		console.error("[RemediationPage] Module error:", err);
-		setError(err.message);
+		setModuleError(err.message);
 	}, []);
 
-	if (loading) {
+	if (isLoading) {
 		return <div className="text-center py-12 text-gray-500">Loading...</div>;
 	}
 

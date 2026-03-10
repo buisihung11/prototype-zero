@@ -23,6 +23,18 @@ export function getClaim(claimId: string): Promise<Claim> {
   return request<Claim>(`/claims/${claimId}`);
 }
 
+export function createClaim(data: {
+  title: string;
+  description: string;
+  remediationType?: string;
+  remediationVersion?: number;
+}): Promise<Claim> {
+  return request<Claim>('/claims', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
 export function getRemediation(claimId: string): Promise<ActiveRemediation | null> {
   return request<ActiveRemediation | null>(`/claims/${claimId}/remediation/status`);
 }

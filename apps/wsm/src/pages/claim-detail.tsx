@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import type { Claim } from '@org/remediation-contract';
 import { StatusBadge } from '../components/ui/badge';
@@ -10,7 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/card';
-import { getClaim } from '../services/claims-api';
+import { useClaim } from '../hooks/use-claims';
 
 // Mock data fallback
 const MOCK_CLAIMS: Record<string, Claim> = {
@@ -59,46 +58,15 @@ const MOCK_CLAIMS: Record<string, Claim> = {
 export function ClaimDetailPage() {
   const { claimId } = useParams<{ claimId: string }>();
   const navigate = useNavigate();
-  const [claim, setClaim] = useState<Claim | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!claimId) return;
-    let cancelled = false;
+  const { data, isLoading, isError } = useClaim(claimId);
 
-    getClaim(claimId)
-      .then((data) => {
-        if (!cancelled) {
-          setClaim(data);
-          setError(null);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          // Fallback to mock
-          const mock = MOCK_CLAIMS[claimId];
-          if (mock) {
-            setClaim(mock);
-            setError(null);
-          } else {
-            setError('Claim not found');
-          }
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+  const claim: Claim | null = data ?? (claimId ? (MOCK_CLAIMS[claimId] ?? null) : null);
+  const error = isError && !claim ? 'Claim not found' : null;
 
-    return () => {
-      cancelled = true;
-    };
-  }, [claimId]);
-
-  if (loading) {
+  if (isLoading) {
     return <div className="text-center py-12 text-gray-500">Loading claim...</div>;
   }
-
   if (error || !claim) {
     return (
       <div className="text-center py-12">

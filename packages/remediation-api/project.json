@@ -1,0 +1,49 @@
+{
+  "name": "remediation-api",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "packages/remediation-api",
+  "tags": ["scope:backend", "type:azure-functions", "lang:csharp"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "dotnet build",
+        "cwd": "packages/remediation-api"
+      },
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/**/*.cs",
+        "{projectRoot}/**/*.csproj",
+        "{projectRoot}/host.json"
+      ],
+      "outputs": ["{projectRoot}/bin"]
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "func start",
+        "cwd": "packages/remediation-api"
+      },
+      "dependsOn": ["build"]
+    },
+    "restore": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "dotnet restore",
+        "cwd": "packages/remediation-api"
+      },
+      "cache": true,
+      "inputs": ["{projectRoot}/**/*.csproj"],
+      "outputs": ["{projectRoot}/obj"]
+    },
+    "publish": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "dotnet publish -c Release -o ./publish",
+        "cwd": "packages/remediation-api"
+      },
+      "dependsOn": ["build"]
+    }
+  }
+}

@@ -31,11 +31,8 @@ function PaymentFixForm({
 		e.preventDefault();
 		setProcessing(true);
 
-		// Simulate API call
-		setTimeout(() => {
-			const reference = `PAY-${Date.now().toString(36).toUpperCase()}`;
-			onComplete({ paymentReference: reference });
-		}, 1500);
+		const reference = `PAY-${Date.now().toString(36).toUpperCase()}`;
+		onComplete({ paymentReference: reference });
 	};
 
 	return (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { Claim } from "@org/remediation-contract";
 import { StatusBadge } from "../components/ui/badge";
@@ -9,7 +9,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "../components/ui/card";
-import { getClaims } from "../services/claims-api";
+import { useClaims } from "../hooks/use-claims";
 
 type StatusFilter = "all" | "pending" | "in-progress" | "completed" | "failed";
 
@@ -69,42 +69,16 @@ const statusFilters: { value: StatusFilter; label: string }[] = [
 ];
 
 export function ClaimsListPage() {
-	const [claims, setClaims] = useState<Claim[]>(MOCK_CLAIMS);
 	const [filter, setFilter] = useState<StatusFilter>("all");
-	const [loading, setLoading] = useState(false);
-	const [apiError, setApiError] = useState<string | null>(null);
 
-	useEffect(() => {
-		let cancelled = false;
-		setLoading(true);
-		getClaims(filter === "all" ? undefined : filter)
-			.then((data) => {
-				if (!cancelled) {
-					setClaims(data);
-					setApiError(null);
-				}
-			})
-			.catch(() => {
-				if (!cancelled) {
-					// Fallback to mock data when API unavailable
-					setApiError("API unavailable — showing mock data");
-					const filtered =
-						filter === "all"
-							? MOCK_CLAIMS
-							: MOCK_CLAIMS.filter((c) => c.status === filter);
-					setClaims(filtered);
-				}
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [filter]);
+	const apiStatus = filter === "all" ? undefined : filter;
+	const { data, isLoading, isError } = useClaims(apiStatus);
 
-	const filteredClaims =
-		filter === "all" ? claims : claims.filter((c) => c.status === filter);
+	const claims: Claim[] = data ?? (
+		filter === "all"
+			? MOCK_CLAIMS
+			: MOCK_CLAIMS.filter((c) => c.status === filter)
+	);
 
 	return (
 		<div>
@@ -117,9 +91,9 @@ export function ClaimsListPage() {
 				</div>
 			</div>
 
-			{apiError && (
-				<div className="mb-4 px-4 py-2 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800">
-					{apiError}
+{isError && (
+			<div className="mb-4 px-4 py-2 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800">
+				API unavailable — showing mock data
 				</div>
 			)}
 
@@ -141,14 +115,14 @@ export function ClaimsListPage() {
 			<Card>
 				<CardHeader>
 					<CardTitle>
-						{filteredClaims.length} claim
-						{filteredClaims.length !== 1 ? "s" : ""}
+						{claims.length} claim
+						{claims.length !== 1 ? "s" : ""}
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
-					{loading ? (
+					{isLoading ? (
 						<div className="text-center py-8 text-gray-500">Loading...</div>
-					) : filteredClaims.length === 0 ? (
+					) : claims.length === 0 ? (
 						<div className="text-center py-8 text-gray-500">
 							No claims found.
 						</div>
@@ -178,7 +152,7 @@ export function ClaimsListPage() {
 									</tr>
 								</thead>
 								<tbody className="divide-y divide-gray-200">
-									{filteredClaims.map((claim) => (
+								{claims.map((claim) => (
 										<tr
 											key={claim.id}
 											className="hover:bg-gray-50 transition-colors"
